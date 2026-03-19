@@ -162,6 +162,9 @@
         var cell = document.createElement('div');
         cell.className = 'cal-cell';
         cell.dataset.date = cellDate;
+        cell.setAttribute('role', 'button');
+        cell.setAttribute('tabindex', '0');
+        cell.setAttribute('aria-label', 'Add event on ' + cellDate);
         if (!isCurrentMonth) cell.classList.add('other-month');
         if (cellDate === today) cell.classList.add('today');
 
@@ -177,6 +180,9 @@
           var chip = document.createElement('span');
           chip.className = 'event-chip';
           chip.dataset.id = ev.id;
+          chip.setAttribute('role', 'button');
+          chip.setAttribute('tabindex', '0');
+          chip.setAttribute('aria-label', 'Edit event: ' + ev.title);
           chip.textContent = (ev.startTime ? ev.startTime + ' ' : '') + ev.title;
           cell.appendChild(chip);
         });
@@ -194,11 +200,29 @@
   var Modal = {
     overlay: null,
     form: null,
+    _triggerEl: null,
 
     _getEl: function (id) { return document.getElementById(id); },
 
-    openAdd: function (dateStr) {
+    _focusableSelectors: 'a[href], button:not([disabled]), input, textarea, select, [tabindex]:not([tabindex="-1"])',
+
+    _trapFocus: function (e) {
+      var modal = document.getElementById('modal');
+      var focusable = Array.prototype.slice.call(modal.querySelectorAll(Modal._focusableSelectors));
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (e.key === 'Tab') {
+        if (e.shiftKey) {
+          if (document.activeElement === first) { e.preventDefault(); last.focus(); }
+        } else {
+          if (document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      }
+    },
+
+    openAdd: function (dateStr, triggerEl) {
       State.editingId = null;
+      this._triggerEl = triggerEl || null;
       this._getEl('modal-title').textContent = 'Add Event';
       this._getEl('event-form').reset();
       this._clearErrors();
@@ -206,12 +230,14 @@
       this._getEl('btn-delete').classList.add('hidden');
       this._getEl('modal-overlay').classList.remove('hidden');
       this._getEl('field-title').focus();
+      document.addEventListener('keydown', this._trapFocus);
     },
 
-    openEdit: function (eventId) {
+    openEdit: function (eventId, triggerEl) {
       var ev = State.events.find(function (e) { return e.id === eventId; });
       if (!ev) return;
       State.editingId = eventId;
+      this._triggerEl = triggerEl || null;
       this._getEl('modal-title').textContent = 'Edit Event';
       this._clearErrors();
       this._getEl('field-title').value = ev.title;
@@ -222,6 +248,7 @@
       this._getEl('btn-delete').classList.remove('hidden');
       this._getEl('modal-overlay').classList.remove('hidden');
       this._getEl('field-title').focus();
+      document.addEventListener('keydown', this._trapFocus);
     },
 
     close: function () {
@@ -229,6 +256,11 @@
       this._getEl('event-form').reset();
       this._clearErrors();
       State.editingId = null;
+      document.removeEventListener('keydown', this._trapFocus);
+      if (this._triggerEl) {
+        this._triggerEl.focus();
+        this._triggerEl = null;
+      }
     },
 
     getFormData: function () {
@@ -303,17 +335,25 @@
         Render.renderCalendar();
       });
 
-      // Calendar grid — delegated click
-      document.getElementById('cal-grid').addEventListener('click', function (e) {
+      // Calendar grid — delegated click and keyboard
+      function handleGridActivate(e) {
         var chip = e.target.closest('.event-chip');
         if (chip) {
           e.stopPropagation();
-          Modal.openEdit(chip.dataset.id);
+          Modal.openEdit(chip.dataset.id, chip);
           return;
         }
         var cell = e.target.closest('.cal-cell');
         if (cell) {
-          Modal.openAdd(cell.dataset.date);
+          Modal.openAdd(cell.dataset.date, cell);
+        }
+      }
+
+      document.getElementById('cal-grid').addEventListener('click', handleGridActivate);
+      document.getElementById('cal-grid').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleGridActivate(e);
         }
       });
 

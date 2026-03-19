@@ -110,3 +110,49 @@ Key decisions made during implementation:
 - Event delegation on `#cal-grid` means one listener handles all cell/chip clicks
 - `Storage.update()` / `Storage.remove()` always go through `localStorage` to keep persistence consistent
 - `window.confirm()` used for delete confirmation — minimal and universally supported
+
+---
+
+## Phase 11 — Accessibility (a11y) Audit
+
+### Issues Found
+
+**Color Contrast (WCAG AA requires 4.5:1 for normal/small text)**
+- `.day-label` — `#888` on `#fff` ≈ 3.5:1 ❌
+- `.other-month .cell-day-number` — `#bbb` on `#f8f8f8` ≈ 1.8:1 ❌
+- `.event-chip` — `#fff` on `#3a86ff` at 0.68rem ≈ 3.2:1 ❌
+
+**Keyboard / Semantic HTML**
+- Calendar cells (`.cal-cell`) are `<div>` with click but no `role="button"` / `tabindex` ❌
+- Event chips (`.event-chip`) are `<span>` with click but no `role="button"` / `tabindex` ❌
+- Day labels only show abbreviations ("Sun") — no full name for screen readers ❌
+- Required fields missing `required` attribute and `aria-describedby` for error messages ❌
+- `<span class="required">*</span>` not `aria-hidden` — screen reader reads "asterisk" ❌
+
+**Focus States**
+- Buttons lack `:focus-visible` style ❌
+- Calendar cells and chips lack any focus style ❌
+
+**Modal**
+- No focus trap inside modal dialog ❌
+- Focus not returned to trigger element when modal closes ❌
+
+### Plan
+
+- [x] **11.1** Fix color contrast in `style.css` (day labels, other-month numbers, event chips)
+- [x] **11.2** Add `role="button"` + `tabindex="0"` to cells and chips in `app.js`
+- [x] **11.3** Add keyboard (Enter/Space) handler for cells and chips in `app.js`
+- [x] **11.4** Add full-name `aria-label` to day-label divs in `index.html`
+- [x] **11.5** Add `required`, `aria-describedby` to inputs; `aria-hidden` to `*` spans in `index.html`
+- [x] **11.6** Add `:focus-visible` styles to buttons, cells, chips in `style.css`
+- [x] **11.7** Add focus trap + return-focus to modal in `app.js`
+
+### Review — Phase 11
+
+All 7 a11y tasks completed across 3 files:
+
+| File | Changes |
+|---|---|
+| `style.css` | Darkened day-label color to `#595959` (7:1), other-month numbers to `#999`, bumped chip font to `0.75rem`; added `:focus-visible` outlines to header buttons, form buttons, close button, calendar cells, and event chips |
+| `index.html` | Day labels get `role="row/columnheader"` + full `aria-label`; required inputs get `required`, `aria-required`, `aria-describedby`; asterisk spans get `aria-hidden="true"` |
+| `app.js` | Cells and chips rendered with `role="button"` + `tabindex="0"` + descriptive `aria-label`; grid keydown handler activates on Enter/Space; modal stores trigger element, returns focus on close, and traps Tab/Shift-Tab inside dialog |
