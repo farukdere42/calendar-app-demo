@@ -90,9 +90,12 @@
 - [x] **9.4** Mobile layout at 375px width
   - AC: All 7 columns visible, no horizontal scroll, modal full-screen
 
+## Phase 10 — README
+- [x] **10.1** Create `README.md` with title, features, tech stack, getting started, usage, project structure, and license
+
 ## Review
 
-All 33 tasks completed. Four files created:
+All 34 tasks completed. Four files created:
 
 | File | What it does |
 |---|---|
