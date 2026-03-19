@@ -156,3 +156,27 @@ All 7 a11y tasks completed across 3 files:
 | `style.css` | Darkened day-label color to `#595959` (7:1), other-month numbers to `#999`, bumped chip font to `0.75rem`; added `:focus-visible` outlines to header buttons, form buttons, close button, calendar cells, and event chips |
 | `index.html` | Day labels get `role="row/columnheader"` + full `aria-label`; required inputs get `required`, `aria-required`, `aria-describedby`; asterisk spans get `aria-hidden="true"` |
 | `app.js` | Cells and chips rendered with `role="button"` + `tabindex="0"` + descriptive `aria-label`; grid keydown handler activates on Enter/Space; modal stores trigger element, returns focus on close, and traps Tab/Shift-Tab inside dialog |
+
+---
+
+## Phase 12 — Beginner-Friendly README Rewrite
+
+### Goal
+Replace the existing minimal README.md with a comprehensive, beginner-friendly version that accurately reflects the codebase.
+
+### Plan
+
+- [x] **12.1** Write new `README.md` covering: title + badges, table of contents, about, features, tech stack, prerequisites, setup instructions, example usage, project structure, contributing, and license
+  - AC: All sections present; features match actual code; no inaccurate usage instructions; no broken markdown
+
+### Review — Phase 12
+
+README.md rewritten from scratch. Key improvements over the previous version:
+
+| Area | What changed |
+|---|---|
+| Accuracy | Removed incorrect usage table that referenced pencil/trash icons (they do not exist); rewrote usage section to match the real click-cell / click-chip interaction model |
+| Completeness | Added Table of Contents, Prerequisites section, two-option setup guide (ZIP download and Git clone), platform-specific open commands, and a module breakdown table for `app.js` |
+| Beginner friendliness | Step-by-step numbered instructions, plain-English explanations of every step, explicit "no npm install" callout, screenshot placeholders for visual context |
+| Features | Documented all features found in the code: time sorting, 500-char description limit, 80-char title limit, keyboard accessibility, focus trap, responsive layout |
+| Tech stack | Noted ES5 specifically (important because it allows `file://` loading without a server) |
