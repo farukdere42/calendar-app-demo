@@ -1,84 +1,407 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Calendar</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <div id="app">
-    <header id="cal-header">
-      <div class="header-left">
-        <button id="btn-prev" aria-label="Previous month">&#8249;</button>
-      </div>
-      <h1 id="month-label"></h1>
-      <div class="header-right">
-        <button id="btn-today">Today</button>
-        <button id="btn-next" aria-label="Next month">&#8250;</button>
-      </div>
-    </header>
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+    <title>Calendar</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style type="text/css">
+      /* Calendar grid — 7 equal columns */
+      #day-labels,
+      #cal-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+      }
 
-    <div id="day-labels" role="row">
-      <div class="day-label" role="columnheader" aria-label="Sunday">Sun</div>
-      <div class="day-label" role="columnheader" aria-label="Monday">Mon</div>
-      <div class="day-label" role="columnheader" aria-label="Tuesday">Tue</div>
-      <div class="day-label" role="columnheader" aria-label="Wednesday">Wed</div>
-      <div class="day-label" role="columnheader" aria-label="Thursday">Thu</div>
-      <div class="day-label" role="columnheader" aria-label="Friday">Fri</div>
-      <div class="day-label" role="columnheader" aria-label="Saturday">Sat</div>
-    </div>
+      /* ── Dynamic classes created by app.js ── */
+      .cal-cell {
+        background-color: white;
+        min-height: 110px;
+        padding: 0.375rem;
+        cursor: pointer;
+        transition:
+          color 100ms,
+          background-color 100ms,
+          border-color 100ms,
+          text-decoration-color 100ms,
+          fill 100ms,
+          stroke 100ms,
+          opacity 100ms,
+          box-shadow 100ms,
+          transform 100ms,
+          filter 100ms,
+          backdrop-filter 100ms;
+        overflow: hidden;
+      }
+      .cal-cell:hover {
+        background-color: rgb(239 246 255);
+      }
+      .cal-cell:focus-visible {
+        outline: none;
+        box-shadow: inset 0 0 0 3px rgb(59 130 246);
+        z-index: 1;
+      }
+      .cal-cell.other-month {
+        background-color: rgb(249 250 251);
+      }
+      .cal-cell.other-month:hover {
+        background-color: rgb(243 244 246);
+      }
+      .cal-cell.today {
+        background-color: rgb(239 246 255);
+      }
+      .cal-cell.today:hover {
+        background-color: rgb(219 234 254);
+      }
 
-    <main id="cal-grid"></main>
-  </div>
+      .cell-day-number {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.82rem;
+        font-weight: 600;
+        width: 1.5rem;
+        height: 1.5rem;
+        margin-bottom: 0.125rem;
+        border-radius: 9999px;
+        color: rgb(55 65 81);
+      }
+      .cal-cell.other-month .cell-day-number {
+        color: rgb(156 163 175);
+      }
+      .cal-cell.today .cell-day-number {
+        background-color: rgb(59 130 246);
+        color: white;
+      }
 
-  <!-- Event Modal -->
-  <div id="modal-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div id="modal">
-      <header id="modal-header">
-        <h2 id="modal-title">Add Event</h2>
-        <button id="btn-modal-close" aria-label="Close">&times;</button>
+      .event-chip {
+        display: block;
+        background-color: rgb(59 130 246);
+        color: white;
+        border-radius: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 500;
+        padding-left: 0.375rem;
+        padding-right: 0.375rem;
+        padding-top: 0.125rem;
+        padding-bottom: 0.125rem;
+        margin-top: 0.125rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        cursor: pointer;
+        transition: all 100ms;
+      }
+      .event-chip:hover {
+        filter: brightness(1.2);
+      }
+      .event-chip:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 1px;
+        box-shadow: 0 0 0 4px rgb(29 78 216);
+      }
+
+      /* hidden utility — toggled by JS */
+      .hidden {
+        display: none !important;
+      }
+
+      /* Responsive */
+      @media (max-width: 600px) {
+        .cal-cell {
+          min-height: 64px;
+        }
+        .event-chip:nth-child(n + 4) {
+          display: none;
+        }
+        #modal {
+          width: 100vw !important;
+          min-height: 100vh !important;
+          max-height: 100vh !important;
+          border-radius: 0 !important;
+          padding: 1rem !important;
+        }
+        .time-fields {
+          grid-template-columns: 1fr !important;
+        }
+      }
+    </style>
+  </head>
+  <body
+    class="font-sans text-sm text-slate-900 bg-gray-100 min-h-screen flex flex-col"
+  >
+    <div
+      id="app"
+      class="flex-1 max-w-[1200px] w-full mx-auto p-4 flex flex-col"
+    >
+      <!-- Header -->
+      <header
+        id="cal-header"
+        class="flex items-center justify-between h-16 mb-2"
+      >
+        <div class="flex items-center gap-2">
+          <button
+            id="btn-prev"
+            aria-label="Previous month"
+            class="bg-white border border-gray-300 rounded-md px-2.5 py-1 text-2xl leading-none cursor-pointer text-gray-600 transition-colors hover:bg-blue-500 hover:border-blue-500 hover:text-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-blue-500 focus-visible:outline-offset-2"
+          >
+            &#8249;
+          </button>
+        </div>
+
+        <h1
+          id="month-label"
+          class="text-2xl font-bold text-slate-900"
+        ></h1>
+
+        <div class="flex items-center gap-2">
+          <button
+            id="btn-today"
+            class="bg-white border border-gray-300 rounded-md px-3 py-1.5 text-sm leading-none cursor-pointer text-gray-600 transition-colors hover:bg-blue-500 hover:border-blue-500 hover:text-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-blue-500 focus-visible:outline-offset-2"
+          >
+            Today
+          </button>
+          <button
+            id="btn-next"
+            aria-label="Next month"
+            class="bg-white border border-gray-300 rounded-md px-2.5 py-1 text-2xl leading-none cursor-pointer text-gray-600 transition-colors hover:bg-blue-500 hover:border-blue-500 hover:text-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-blue-500 focus-visible:outline-offset-2"
+          >
+            &#8250;
+          </button>
+        </div>
       </header>
 
-      <form id="event-form" novalidate>
-        <div class="field-group">
-          <label for="field-title">Title <span class="required" aria-hidden="true">*</span></label>
-          <input id="field-title" type="text" maxlength="80" autocomplete="off" required aria-required="true" aria-describedby="err-title">
-          <span class="error-msg" id="err-title" role="alert"></span>
+      <!-- Day Labels -->
+      <div
+        id="day-labels"
+        role="row"
+        class="bg-white border border-gray-200 border-b-0 rounded-t-md"
+      >
+        <div
+          class="text-center text-[0.72rem] font-bold uppercase tracking-wider py-2 text-gray-500"
+          role="columnheader"
+          aria-label="Sunday"
+        >
+          Sun
         </div>
+        <div
+          class="text-center text-[0.72rem] font-bold uppercase tracking-wider py-2 text-gray-500"
+          role="columnheader"
+          aria-label="Monday"
+        >
+          Mon
+        </div>
+        <div
+          class="text-center text-[0.72rem] font-bold uppercase tracking-wider py-2 text-gray-500"
+          role="columnheader"
+          aria-label="Tuesday"
+        >
+          Tue
+        </div>
+        <div
+          class="text-center text-[0.72rem] font-bold uppercase tracking-wider py-2 text-gray-500"
+          role="columnheader"
+          aria-label="Wednesday"
+        >
+          Wed
+        </div>
+        <div
+          class="text-center text-[0.72rem] font-bold uppercase tracking-wider py-2 text-gray-500"
+          role="columnheader"
+          aria-label="Thursday"
+        >
+          Thu
+        </div>
+        <div
+          class="text-center text-[0.72rem] font-bold uppercase tracking-wider py-2 text-gray-500"
+          role="columnheader"
+          aria-label="Friday"
+        >
+          Fri
+        </div>
+        <div
+          class="text-center text-[0.72rem] font-bold uppercase tracking-wider py-2 text-gray-500"
+          role="columnheader"
+          aria-label="Saturday"
+        >
+          Sat
+        </div>
+      </div>
 
-        <div class="field-group">
-          <label for="field-date">Date <span class="required" aria-hidden="true">*</span></label>
-          <input id="field-date" type="date" required aria-required="true" aria-describedby="err-date">
-          <span class="error-msg" id="err-date" role="alert"></span>
-        </div>
-
-        <div class="field-row">
-          <div class="field-group">
-            <label for="field-start">Start Time</label>
-            <input id="field-start" type="time">
-          </div>
-          <div class="field-group">
-            <label for="field-end">End Time</label>
-            <input id="field-end" type="time">
-          </div>
-        </div>
-        <span class="error-msg" id="err-time" role="alert"></span>
-
-        <div class="field-group">
-          <label for="field-desc">Description</label>
-          <textarea id="field-desc" rows="3" maxlength="500"></textarea>
-        </div>
-
-        <div id="form-actions">
-          <button type="submit" id="btn-save">Save</button>
-          <button type="button" id="btn-delete" class="hidden danger">Delete</button>
-          <button type="button" id="btn-cancel">Cancel</button>
-        </div>
-      </form>
+      <!-- Calendar Grid -->
+      <main
+        id="cal-grid"
+        class="bg-gray-200 border border-gray-200 border-t-0 rounded-b-md gap-px"
+      ></main>
     </div>
-  </div>
 
-  <script src="app.js"></script>
-</body>
+    <!-- Event Modal -->
+    <div
+      id="modal-overlay"
+      class="hidden fixed inset-0 bg-black/45 flex items-center justify-center z-[100]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+    >
+      <div
+        id="modal"
+        class="bg-white rounded-lg w-[min(480px,94vw)] max-h-[90vh] overflow-y-auto p-6 shadow-[0_8px_32px_rgba(0,0,0,0.2)]"
+      >
+        <header class="flex items-center justify-between mb-5">
+          <h2
+            id="modal-title"
+            class="text-lg font-bold text-slate-900"
+          >
+            Add Event
+          </h2>
+          <button
+            id="btn-modal-close"
+            aria-label="Close"
+            class="bg-transparent border-none text-2xl cursor-pointer text-gray-400 leading-none px-1.5 py-1 rounded-md transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-blue-500 focus-visible:outline-offset-2"
+          >
+            &times;
+          </button>
+        </header>
+
+        <form
+          id="event-form"
+          novalidate
+        >
+          <div class="flex flex-col mb-4">
+            <label
+              for="field-title"
+              class="text-xs font-semibold text-gray-500 mb-1"
+            >
+              Title
+              <span
+                class="text-red-500"
+                aria-hidden="true"
+                >*</span
+              >
+            </label>
+            <input
+              id="field-title"
+              type="text"
+              maxlength="80"
+              autocomplete="off"
+              required
+              aria-required="true"
+              aria-describedby="err-title"
+              class="w-full px-2.5 py-2 border border-gray-300 rounded-md text-sm text-slate-900 bg-white transition focus:outline-none focus:border-blue-500 focus:ring-[3px] focus:ring-blue-500/15"
+            />
+            <span
+              class="text-xs text-red-500 mt-1 min-h-[1em]"
+              id="err-title"
+              role="alert"
+            ></span>
+          </div>
+
+          <div class="flex flex-col mb-4">
+            <label
+              for="field-date"
+              class="text-xs font-semibold text-gray-500 mb-1"
+            >
+              Date
+              <span
+                class="text-red-500"
+                aria-hidden="true"
+                >*</span
+              >
+            </label>
+            <input
+              id="field-date"
+              type="date"
+              required
+              aria-required="true"
+              aria-describedby="err-date"
+              class="w-full px-2.5 py-2 border border-gray-300 rounded-md text-sm text-slate-900 bg-white transition focus:outline-none focus:border-blue-500 focus:ring-[3px] focus:ring-blue-500/15"
+            />
+            <span
+              class="text-xs text-red-500 mt-1 min-h-[1em]"
+              id="err-date"
+              role="alert"
+            ></span>
+          </div>
+
+          <div class="time-fields grid grid-cols-2 gap-4">
+            <div class="flex flex-col">
+              <label
+                for="field-start"
+                class="text-xs font-semibold text-gray-500 mb-1"
+                >Start Time</label
+              >
+              <input
+                id="field-start"
+                type="time"
+                class="w-full px-2.5 py-2 border border-gray-300 rounded-md text-sm text-slate-900 bg-white transition focus:outline-none focus:border-blue-500 focus:ring-[3px] focus:ring-blue-500/15"
+              />
+            </div>
+            <div class="flex flex-col">
+              <label
+                for="field-end"
+                class="text-xs font-semibold text-gray-500 mb-1"
+                >End Time</label
+              >
+              <input
+                id="field-end"
+                type="time"
+                class="w-full px-2.5 py-2 border border-gray-300 rounded-md text-sm text-slate-900 bg-white transition focus:outline-none focus:border-blue-500 focus:ring-[3px] focus:ring-blue-500/15"
+              />
+            </div>
+          </div>
+          <span
+            class="block text-xs text-red-500 mt-1 min-h-[1em]"
+            id="err-time"
+            role="alert"
+          ></span>
+
+          <div class="flex flex-col mt-4 mb-4">
+            <label
+              for="field-desc"
+              class="text-xs font-semibold text-gray-500 mb-1"
+              >Description</label
+            >
+            <textarea
+              id="field-desc"
+              rows="3"
+              maxlength="500"
+              class="w-full px-2.5 py-2 border border-gray-300 rounded-md text-sm text-slate-900 bg-white transition resize-y min-h-[72px] focus:outline-none focus:border-blue-500 focus:ring-[3px] focus:ring-blue-500/15"
+            ></textarea>
+          </div>
+
+          <div
+            id="form-actions"
+            class="flex gap-2 mt-5 flex-wrap"
+          >
+            <button
+              type="submit"
+              id="btn-save"
+              class="px-4 py-2 rounded-md text-sm font-semibold cursor-pointer bg-blue-500 text-white border border-blue-500 transition hover:bg-blue-600 hover:border-blue-600 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-blue-500 focus-visible:outline-offset-2"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              id="btn-delete"
+              class="hidden px-4 py-2 rounded-md text-sm font-semibold cursor-pointer bg-white text-red-500 border border-red-500 transition hover:bg-red-500 hover:text-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-blue-500 focus-visible:outline-offset-2"
+            >
+              Delete
+            </button>
+            <button
+              type="button"
+              id="btn-cancel"
+              class="ml-auto px-4 py-2 rounded-md text-sm font-semibold cursor-pointer bg-white text-gray-500 border border-gray-300 transition hover:bg-gray-100 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-blue-500 focus-visible:outline-offset-2"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
 </html>
